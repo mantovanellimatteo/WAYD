@@ -52,8 +52,22 @@ SDK_PATH=$(xcrun --show-sdk-path --sdk macosx)
 # Must match LSMinimumSystemVersion in Resources/Info.plist
 MIN_MACOS="14.0"
 
-echo "⚙️  Compiling Swift code (macOS ${MIN_MACOS}+)..."
-swiftc -sdk "${SDK_PATH}" -target "$(uname -m)-apple-macos${MIN_MACOS}" -O -o "${MACOS_DIR}/${APP_NAME}" "${SOURCES[@]}"
+if [ "$1" == "--universal" ]; then
+    # Universal binary (Apple Silicon + Intel), used for distribution
+    echo "⚙️  Compiling universal binary (macOS ${MIN_MACOS}+)..."
+    BUILD_TMP=$(mktemp -d)
+    for ARCH in arm64 x86_64; do
+        swiftc -sdk "${SDK_PATH}" -target "${ARCH}-apple-macos${MIN_MACOS}" -O -o "${BUILD_TMP}/${APP_NAME}-${ARCH}" "${SOURCES[@]}"
+    done
+    lipo -create -output "${MACOS_DIR}/${APP_NAME}" "${BUILD_TMP}/${APP_NAME}-arm64" "${BUILD_TMP}/${APP_NAME}-x86_64"
+    rm -rf "${BUILD_TMP}"
+else
+    echo "⚙️  Compiling Swift code (macOS ${MIN_MACOS}+)..."
+    swiftc -sdk "${SDK_PATH}" -target "$(uname -m)-apple-macos${MIN_MACOS}" -O -o "${MACOS_DIR}/${APP_NAME}" "${SOURCES[@]}"
+fi
+
+# Ad-hoc sign the whole bundle (required to run on Apple Silicon)
+codesign --force --deep --sign - "${APP_DIR}"
 
 echo "✅ App built successfully!"
 echo "🚀 Run the app by running: open ${APP_DIR}"

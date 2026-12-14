@@ -14,7 +14,7 @@ struct AboutView: View {
                 Text("WAYD")
                     .font(.system(.title2, design: .rounded))
                     .fontWeight(.bold)
-                Text("Versione 2.0")
+                Text("Versione \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
             }

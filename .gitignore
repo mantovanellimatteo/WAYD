@@ -7,3 +7,6 @@ WAYD.app/
 # User state / logs (just in case they are copied here, though they live in ~/)
 *_log.csv
 .last_entry.txt
+
+# Distribution
+*.dmg

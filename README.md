@@ -52,6 +52,14 @@ Tutti i dati vengono salvati localmente nella tua cartella utente principale:
 
 ---
 
+## ⬇️ Download
+
+Scarica l'ultima versione dalla pagina [Releases](https://github.com/mantovanellimatteo/WAYD/releases/latest): apri il file `WAYD-x.y.dmg` e trascina **WAYD** nella cartella **Applicazioni**. Funziona su macOS 14 o successivo, sia su Mac Apple Silicon che Intel.
+
+> ⚠️ L'app non è notarizzata da Apple, quindi al primo avvio macOS la bloccherà. Per aprirla vai in **Impostazioni di Sistema → Privacy e sicurezza**, scorri in basso e clicca **"Apri comunque"** accanto al messaggio su WAYD.
+
+---
+
 ## 🛠️ Come Compilare e Avviare
 
 ### 1. Prerequisito (Xcode Command Line Tools)
@@ -70,6 +78,12 @@ Clona o scarica questa cartella, entra nella directory del progetto nel Terminal
 ```
 
 Questo genererà un'applicazione macOS nativa chiamata `WAYD.app` direttamente nella cartella del progetto.
+
+Per creare il file `.dmg` da distribuire (app universale Apple Silicon + Intel):
+
+```bash
+./make_dmg.sh
+```
 
 ### 3. Avvio
 Puoi avviare l'applicazione semplicemente facendo doppio clic su `WAYD.app` nel Finder, oppure da terminale eseguendo:
