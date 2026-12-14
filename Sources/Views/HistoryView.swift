@@ -38,8 +38,12 @@ struct ActivityColor {
     
     static func color(for activity: String) -> Color {
         let trimmed = activity.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let hash = abs(trimmed.hashValue)
-        return palette[hash % palette.count]
+        // Deterministic hash (djb2): Swift's hashValue is randomized per launch
+        var hash: UInt64 = 5381
+        for scalar in trimmed.unicodeScalars {
+            hash = (hash &* 33) &+ UInt64(scalar.value)
+        }
+        return palette[Int(hash % UInt64(palette.count))]
     }
 }
 

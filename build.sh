@@ -49,8 +49,11 @@ SOURCES=(
 # Find macOS SDK path
 SDK_PATH=$(xcrun --show-sdk-path --sdk macosx)
 
-echo "c Compiling Swift code..."
-swiftc -sdk "${SDK_PATH}" -O -o "${MACOS_DIR}/${APP_NAME}" "${SOURCES[@]}"
+# Must match LSMinimumSystemVersion in Resources/Info.plist
+MIN_MACOS="14.0"
+
+echo "⚙️  Compiling Swift code (macOS ${MIN_MACOS}+)..."
+swiftc -sdk "${SDK_PATH}" -target "$(uname -m)-apple-macos${MIN_MACOS}" -O -o "${MACOS_DIR}/${APP_NAME}" "${SOURCES[@]}"
 
 echo "✅ App built successfully!"
 echo "🚀 Run the app by running: open ${APP_DIR}"
