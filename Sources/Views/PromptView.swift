@@ -35,7 +35,8 @@ struct AutocompleteTextField: NSViewRepresentable {
             
             guard let editor = textField.currentEditor() else { return }
             let selection = editor.selectedRange
-            let isAtEnd = selection.location == currentText.count
+            // NSRange uses UTF-16 offsets, not Character counts (emoji/accents differ)
+            let isAtEnd = selection.location == (currentText as NSString).length
             
             if isAtEnd && !isCompleting {
                 let typed = currentText
@@ -49,7 +50,8 @@ struct AutocompleteTextField: NSViewRepresentable {
                         self.parent.text = match
                         
                         if let editor = textField.currentEditor() {
-                            let completedRange = NSRange(location: typed.count, length: match.count - typed.count)
+                            let typedLength = (typed as NSString).length
+                            let completedRange = NSRange(location: typedLength, length: (match as NSString).length - typedLength)
                             editor.selectedRange = completedRange
                         }
                         self.isCompleting = false

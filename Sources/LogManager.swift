@@ -74,13 +74,27 @@ class LogManager {
         writeLastEntry(trimmed)
     }
     
+    // A line of the log file: a parsed entry, or raw text we could not parse
+    // (kept verbatim so rewrites never drop data)
+    private enum LogLine {
+        case entry(LogEntry)
+        case raw(String)
+    }
+    
     // Read all entries
     func loadEntries() -> [LogEntry] {
+        return loadLines().compactMap { line in
+            if case .entry(let entry) = line { return entry }
+            return nil
+        }
+    }
+    
+    private func loadLines() -> [LogLine] {
         guard let data = try? Data(contentsOf: logFileURL) else {
             return []
         }
         
-        var entries: [LogEntry] = []
+        var lines: [LogLine] = []
         
         // Split data by line endings (0x0A = \n, 0x0D = \r)
         var lineStart = data.startIndex
@@ -105,7 +119,9 @@ class LogManager {
             }
             
             if let entry = parseLine(lineString) {
-                entries.append(entry)
+                lines.append(.entry(entry))
+            } else if !lineString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                lines.append(.raw(lineString))
             }
             
             // Advance past newlines
@@ -115,7 +131,37 @@ class LogManager {
             }
         }
         
-        return entries
+        return lines
+    }
+    
+    // Position in `lines` of the entry with the given entry index
+    private func lineIndex(ofEntry entryIndex: Int, in lines: [LogLine]) -> Int? {
+        guard entryIndex >= 0 else { return nil }
+        var count = 0
+        for (i, line) in lines.enumerated() {
+            if case .entry = line {
+                if count == entryIndex { return i }
+                count += 1
+            }
+        }
+        return nil
+    }
+    
+    private func writeLines(_ lines: [LogLine]) {
+        let content = lines.map { line -> String in
+            switch line {
+            case .entry(let entry): return entry.csvLine
+            case .raw(let text): return text + "\n"
+            }
+        }.joined()
+        try? content.write(to: logFileURL, atomically: true, encoding: .utf8)
+    }
+    
+    private func lastActivity(in lines: [LogLine]) -> String {
+        for line in lines.reversed() {
+            if case .entry(let entry) = line { return entry.activity }
+        }
+        return ""
     }
     
     // Rewrite last entry in log and file
@@ -123,22 +169,13 @@ class LogManager {
         let trimmed = newActivity.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         
-        var entries = loadEntries()
-        guard !entries.isEmpty else {
+        let count = loadEntries().count
+        guard count > 0 else {
             // If empty, just log as new
             logActivity(trimmed)
             return
         }
-        
-        // Update the last entry
-        entries[entries.count - 1].activity = trimmed
-        
-        // Re-write entire file
-        let newContent = entries.map { $0.csvLine }.joined()
-        try? newContent.write(to: logFileURL, atomically: true, encoding: .utf8)
-        
-        // Update last entry file
-        writeLastEntry(trimmed)
+        updateEntry(at: count - 1, newActivity: trimmed)
     }
     
     // Update a specific entry by its index
@@ -146,38 +183,24 @@ class LogManager {
         let trimmed = newActivity.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         
-        var entries = loadEntries()
-        guard index >= 0 && index < entries.count else { return }
+        var lines = loadLines()
+        guard let li = lineIndex(ofEntry: index, in: lines),
+              case .entry(var entry) = lines[li] else { return }
         
-        entries[index].activity = trimmed
-        
-        // Re-write entire file
-        let newContent = entries.map { $0.csvLine }.joined()
-        try? newContent.write(to: logFileURL, atomically: true, encoding: .utf8)
-        
-        // If it was the last entry, also update the last entry file
-        if index == entries.count - 1 {
-            writeLastEntry(trimmed)
-        }
+        entry.activity = trimmed
+        lines[li] = .entry(entry)
+        writeLines(lines)
+        writeLastEntry(lastActivity(in: lines))
     }
     
     // Delete a specific entry by its index
     func deleteEntry(at index: Int) {
-        var entries = loadEntries()
-        guard index >= 0 && index < entries.count else { return }
+        var lines = loadLines()
+        guard let li = lineIndex(ofEntry: index, in: lines) else { return }
         
-        entries.remove(at: index)
-        
-        // Re-write entire file
-        let newContent = entries.map { $0.csvLine }.joined()
-        try? newContent.write(to: logFileURL, atomically: true, encoding: .utf8)
-        
-        // Update last entry file if necessary
-        if entries.isEmpty {
-            writeLastEntry("")
-        } else {
-            writeLastEntry(entries.last!.activity)
-        }
+        lines.remove(at: li)
+        writeLines(lines)
+        writeLastEntry(lastActivity(in: lines))
     }
     
     // Get last entry string
