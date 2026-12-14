@@ -5,17 +5,22 @@ struct LogEntry: Identifiable, Hashable, Codable {
     var date: String
     var time: String
     var activity: String
+    // Prompt frequency (minutes) active when the entry was logged: the time it
+    // accounts for. nil for entries written before this column existed.
+    var intervalMinutes: Int?
     
-    init(id: UUID = UUID(), date: String, time: String, activity: String) {
+    init(id: UUID = UUID(), date: String, time: String, activity: String, intervalMinutes: Int? = nil) {
         self.id = id
         self.date = date
         self.time = time
         self.activity = activity
+        self.intervalMinutes = intervalMinutes
     }
     
     var csvLine: String {
         let escapedActivity = activity.replacingOccurrences(of: "\"", with: "\"\"")
-        return "\(date),\(time),\"\(escapedActivity)\"\n"
+        let minutesField = intervalMinutes.map { ",\($0)" } ?? ""
+        return "\(date),\(time),\"\(escapedActivity)\"\(minutesField)\n"
     }
     
     var parsedDate: Date? {
@@ -49,7 +54,7 @@ class LogManager {
     }
     
     // Write new activity
-    func logActivity(_ activity: String) {
+    func logActivity(_ activity: String, intervalMinutes: Int) {
         let trimmed = activity.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         
@@ -65,7 +70,7 @@ class LogManager {
         timeFormatter.dateFormat = "HH:mm:ss"
         let timeString = timeFormatter.string(from: now)
         
-        let entry = LogEntry(date: dateString, time: timeString, activity: trimmed)
+        let entry = LogEntry(date: dateString, time: timeString, activity: trimmed, intervalMinutes: intervalMinutes)
         
         // Append to CSV
         appendLine(entry.csvLine)
@@ -172,7 +177,8 @@ class LogManager {
         let count = loadEntries().count
         guard count > 0 else {
             // If empty, just log as new
-            logActivity(trimmed)
+            let stored = UserDefaults.standard.double(forKey: "promptInterval")
+            logActivity(trimmed, intervalMinutes: Int((stored > 0 ? stored : 1800) / 60))
             return
         }
         updateEntry(at: count - 1, newActivity: trimmed)
@@ -243,12 +249,22 @@ class LogManager {
         
         var activityPart = String(afterFirstComma[afterFirstComma.index(after: secondCommaIndex)...])
         
+        // Optional trailing minutes column: "activity",30
+        var intervalMinutes: Int? = nil
+        if activityPart.hasPrefix("\""),
+           let lastComma = activityPart.lastIndex(of: ","),
+           activityPart[..<lastComma].hasSuffix("\""),
+           let minutes = Int(activityPart[activityPart.index(after: lastComma)...]) {
+            intervalMinutes = minutes
+            activityPart = String(activityPart[..<lastComma])
+        }
+        
         // Trim surrounding quotes if they exist
         if activityPart.hasPrefix("\"") && activityPart.hasSuffix("\"") {
             activityPart = String(activityPart.dropFirst().dropLast())
         }
         
         let activity = activityPart.replacingOccurrences(of: "\"\"", with: "\"")
-        return LogEntry(date: datePart, time: timePart, activity: activity)
+        return LogEntry(date: datePart, time: timePart, activity: activity, intervalMinutes: intervalMinutes)
     }
 }

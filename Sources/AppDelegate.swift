@@ -476,7 +476,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 if isCorrection {
                     LogManager.shared.correctLastEntry(newActivity: text)
                 } else {
-                    LogManager.shared.logActivity(text)
+                    LogManager.shared.logActivity(text, intervalMinutes: Int(self?.promptInterval ?? 1800) / 60)
                 }
                 print("[WAYD DEBUG] Activity logged. Scheduling window close on main queue...")
                 DispatchQueue.main.async {

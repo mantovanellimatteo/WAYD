@@ -47,7 +47,8 @@ L'applicazione salva tutto lo storico delle tue risposte in un semplice file CSV
 ## 📂 Struttura del Log
 
 Tutti i dati vengono salvati localmente nella tua cartella utente principale:
-* Il registro completo: `~/WAYD_log.csv` (formato: `Data,Ora,"Attività"`)
+* Il registro completo: `~/WAYD_log.csv` (formato: `Data,Ora,"Attività",Minuti`)
+  * `Minuti` è la frequenza del prompt attiva al momento dell'inserimento (15, 30, 60, 120) e indica quanto tempo conta quella voce nel riepilogo giornaliero. Le voci più vecchie senza questa colonna vengono conteggiate con la frequenza attuale.
 * L'ultima attività inserita (usata anche per widget esterni o script): `~/.last_entry.txt`
 
 ---

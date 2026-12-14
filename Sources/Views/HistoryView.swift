@@ -192,6 +192,7 @@ class HistoryViewModel: ObservableObject {
             guard let dayEntries = groupedDict[day] else { continue }
             
             var activityCounts: [String: Int] = [:]
+            var activityDurations: [String: TimeInterval] = [:]
             var displayNames: [String: String] = [:]
             
             for item in dayEntries {
@@ -204,6 +205,10 @@ class HistoryViewModel: ObservableObject {
                 }
                 
                 activityCounts[key, default: 0] += 1
+                // Each entry accounts for the prompt frequency active when it was logged;
+                // older entries without that info fall back to the current frequency
+                let entrySeconds = item.entry.intervalMinutes.map { TimeInterval($0 * 60) } ?? standardInterval
+                activityDurations[key, default: 0] += entrySeconds
             }
             
             var dayTotalDuration: TimeInterval = 0
@@ -211,7 +216,7 @@ class HistoryViewModel: ObservableObject {
             
             for (key, count) in activityCounts {
                 guard let name = displayNames[key] else { continue }
-                let duration = TimeInterval(count) * standardInterval
+                let duration = activityDurations[key] ?? 0
                 dayTotalDuration += duration
                 
                 summaryItems.append(ActivitySummaryItem(
