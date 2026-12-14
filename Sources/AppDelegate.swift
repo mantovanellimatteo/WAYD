@@ -148,6 +148,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
     
+    // Clicking the Dock icon (shown only while the log window is open) brings it back
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if historyWindow != nil {
+            showHistoryWindow()
+        }
+        return true
+    }
+
     @objc func lastEntryChanged() {
         updateStatusBarTitle()
         buildMenu() // Rebuild menu to update the "Ultimo log" label
@@ -523,10 +531,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func showHistoryWindow() {
+        // While the log window is open, show WAYD in the Dock so the window
+        // can always be found again (clicking the Dock icon brings it back)
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
-        
-        if historyWindow != nil {
-            historyWindow?.makeKeyAndOrderFront(nil)
+
+        if let window = historyWindow {
+            if window.isMiniaturized {
+                window.deminiaturize(nil)
+            }
+            window.makeKeyAndOrderFront(nil)
             return
         }
         
@@ -543,9 +557,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.contentView = NSHostingView(rootView: contentView)
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
-        
+        window.level = .floating // Always on top of other apps' windows
+
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: nil) { [weak self] _ in
             self?.historyWindow = nil
+            // Back to a menu-bar-only app: remove the Dock icon
+            NSApp.setActivationPolicy(.accessory)
         }
         
         self.historyWindow = window
