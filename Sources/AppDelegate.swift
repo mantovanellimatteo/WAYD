@@ -134,6 +134,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Start Timer
         startTimer()
         startMinuteCheck()
+        Updater.shared.startAutomaticChecks()
         
         // Listen for changes
         NotificationCenter.default.addObserver(self, selector: #selector(lastEntryChanged), name: Notification.Name("LastEntryChanged"), object: nil)
@@ -318,6 +319,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         menu.addItem(NSMenuItem.separator())
         
+        let updateItem = NSMenuItem(title: "Controlla aggiornamenti...", action: #selector(checkUpdatesClicked), keyEquivalent: "")
+        updateItem.target = self
+        menu.addItem(updateItem)
+        
         let aboutItem = NSMenuItem(title: "Info su WAYD", action: #selector(aboutClicked), keyEquivalent: "")
         aboutItem.target = self
         menu.addItem(aboutItem)
@@ -417,6 +422,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
     
+    @objc func checkUpdatesClicked() {
+        Updater.shared.checkForUpdates(userInitiated: true)
+    }
+    
     @objc func aboutClicked() {
         showAboutWindow()
     }
@@ -512,11 +521,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             backing: .buffered,
             defer: false
         )
-        window.center()
         window.title = "WAYD"
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.contentView = NSHostingView(rootView: contentView)
+        // Hosting controller resizes the window to fit the view (suggestion list)
+        let hosting = NSHostingController(rootView: contentView)
+        hosting.sizingOptions = .preferredContentSize
+        window.contentViewController = hosting
+        window.center()
         window.isMovableByWindowBackground = true
         window.level = .floating // Keep it on top of other app windows
         window.isReleasedWhenClosed = false

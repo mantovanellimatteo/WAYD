@@ -25,7 +25,7 @@ L'applicazione salva tutto lo storico delle tue risposte in un semplice file CSV
 * **Icona e Info nella Barra dei Menu**: Mostra l'icona di un orologio e l'ultimo log inserito direttamente nella barra in alto.
 * **Prompt di Inserimento Nativo**: Una finestra popup SwiftUI pulita ed elegante che appare in primo piano per chiederti cosa stai facendo.
   * **Autocompletamento in linea (Type-Ahead)**: Man mano che scrivi nel campo, l'app autocompleta il testo suggerendo l'attività passata più rilevante ed evidenziando la parte completata.
-  * **Navigazione da tastiera avanzata**: Scorri i suggerimenti visualizzati sotto il campo usando le frecce ⬆️/⬇️ con evidenziazione visiva azzurra. Premendo `Invio`, l'app auto-completa e salva direttamente il primo suggerimento (o quello correntemente selezionato).
+  * **Navigazione da tastiera avanzata**: Bastano le prime lettere: i suggerimenti compaiono sotto il campo e con le frecce ⬆️/⬇️ scegli quello giusto (evidenziato in azzurro). Premendo `Invio`, l'app salva il suggerimento evidenziato (di default il primo).
 * **Registro Log Completo con Riepilogo Giornaliero**:
   * **Riepilogo giornaliero a inizio giorno**: Box riassuntivo colorato con tempo totale della giornata e ripartizione per attività con badge grafici ed evidenziazione a colori.
   * Visualizzazione di tutta la cronologia raggruppata per data.
@@ -36,6 +36,7 @@ L'applicazione salva tutto lo storico delle tue risposte in un semplice file CSV
   * **Orario lavorativo personalizzabile**: Imposta l'orario di attività (es. 09:00 – 18:00, giorni feriali o tutti i giorni). Fuori orario l'app va in pausa automatica con icona luna 🌙.
   * **Modalità Straordinario (Overtime temporaneo)**: Se lavori la sera, puoi riattivare il monitoraggio per 1 ora, 2 ore o fino a mezzanotte direttamente dal menu.
   * **Nuova finestra Impostazioni (`⌘,`)**: Gestione comoda dell'orario lavorativo, dei giorni attivi e della frequenza dei prompt.
+* **Aggiornamenti automatici**: WAYD controlla ogni giorno se su GitHub è uscita una nuova versione e si aggiorna con un clic (verificando l'integrità del file scaricato). Puoi controllare anche a mano con **"Controlla aggiornamenti..."** nel menu.
 * **Configurazione e Timer**:
   * Possibilità di attivare/disattivare il prompt in qualsiasi momento dal menu.
   * Regolazione della frequenza del prompt (15 minuti, 30 minuti, 1 ora, 2 ore).
@@ -55,7 +56,7 @@ Tutti i dati vengono salvati localmente nella tua cartella utente principale:
 
 ## ⬇️ Download
 
-Scarica l'ultima versione dalla pagina [Releases](https://github.com/mantovanellimatteo/WAYD/releases/latest): apri il file `WAYD-x.y.dmg` e trascina **WAYD** nella cartella **Applicazioni**. Funziona su macOS 14 o successivo, sia su Mac Apple Silicon che Intel.
+Scarica l'ultima versione dalla pagina [Releases](https://github.com/mantovanellimatteo/WAYD/releases/latest): apri il file `WAYD-x.y.dmg` e trascina **WAYD** nella cartella **Applicazioni**. Funziona su macOS 14 o successivo, sia su Mac Apple Silicon che Intel. Dalla versione 2.2 in poi l'app si aggiorna da sola.
 
 > ⚠️ L'app non è notarizzata da Apple, quindi al primo avvio macOS la bloccherà. Per aprirla vai in **Impostazioni di Sistema → Privacy e sicurezza**, scorri in basso e clicca **"Apri comunque"** accanto al messaggio su WAYD.
 

@@ -3,6 +3,8 @@ import AppKit
 
 struct AutocompleteTextField: NSViewRepresentable {
     @Binding var text: String
+    // What the user actually typed (without the inline completion)
+    @Binding var typedText: String
     @Binding var selectedIndex: Int?
     var placeholder: String
     var onCommit: () -> Void
@@ -24,6 +26,7 @@ struct AutocompleteTextField: NSViewRepresentable {
             let currentText = textField.stringValue
             
             parent.text = currentText
+            parent.typedText = currentText
             
             // Reset selection because the user is typing manually
             parent.selectedIndex = nil
@@ -99,17 +102,30 @@ struct AutocompleteTextField: NSViewRepresentable {
     func updateNSView(_ nsView: NSTextField, context: Context) {
         if nsView.stringValue != text {
             nsView.stringValue = text
+            // Text chosen from the suggestions (arrow keys / click): highlight the
+            // part after what was typed, so typing again replaces it
+            if let editor = nsView.currentEditor() {
+                let typedLength = (typedText as NSString).length
+                let fullLength = (text as NSString).length
+                if text.lowercased().hasPrefix(typedText.lowercased()) && fullLength >= typedLength {
+                    editor.selectedRange = NSRange(location: typedLength, length: fullLength - typedLength)
+                } else {
+                    editor.selectedRange = NSRange(location: fullLength, length: 0)
+                }
+            }
         }
     }
 }
 
 class PromptViewModel: ObservableObject {
     @Published var activityText: String = ""
+    @Published var typedText: String = ""
     @Published var pastActivities: [String] = []
     @Published var selectedSuggestionIndex: Int? = nil
     
     init(initialText: String = "") {
         self.activityText = initialText
+        self.typedText = initialText
     }
     
     func loadPastActivities() {
@@ -127,7 +143,8 @@ class PromptViewModel: ObservableObject {
     }
     
     var suggestions: [String] {
-        let trimmed = activityText.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        // Based on what was typed: the inline completion must not narrow the list
+        let trimmed = typedText.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
         
         return pastActivities.filter { activity in
@@ -138,19 +155,14 @@ class PromptViewModel: ObservableObject {
         .map { $0 }
     }
     
+    // With no explicit choice the first suggestion is the active one
+    // (it is the inline completion, and Enter saves it)
+    var activeSuggestionIndex: Int { selectedSuggestionIndex ?? 0 }
+    
     func selectNextSuggestion() {
         let currentSuggestions = suggestions
         guard !currentSuggestions.isEmpty else { return }
-        let nextIndex: Int
-        if let current = selectedSuggestionIndex {
-            if current < currentSuggestions.count - 1 {
-                nextIndex = current + 1
-            } else {
-                nextIndex = current
-            }
-        } else {
-            nextIndex = 0
-        }
+        let nextIndex = min(activeSuggestionIndex + 1, currentSuggestions.count - 1)
         selectedSuggestionIndex = nextIndex
         activityText = currentSuggestions[nextIndex]
     }
@@ -158,15 +170,9 @@ class PromptViewModel: ObservableObject {
     func selectPreviousSuggestion() {
         let currentSuggestions = suggestions
         guard !currentSuggestions.isEmpty else { return }
-        if let current = selectedSuggestionIndex {
-            if current > 0 {
-                let prevIndex = current - 1
-                selectedSuggestionIndex = prevIndex
-                activityText = currentSuggestions[prevIndex]
-            } else {
-                selectedSuggestionIndex = nil
-            }
-        }
+        let prevIndex = max(activeSuggestionIndex - 1, 0)
+        selectedSuggestionIndex = prevIndex
+        activityText = currentSuggestions[prevIndex]
     }
 }
 
@@ -196,6 +202,7 @@ struct PromptView: View {
                 // Using our native AppKit text field with autocomplete
                 AutocompleteTextField(
                     text: $vm.activityText,
+                    typedText: $vm.typedText,
                     selectedIndex: $vm.selectedSuggestionIndex,
                     placeholder: "Sto lavorando a...",
                     onCommit: {
@@ -223,9 +230,10 @@ struct PromptView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(0..<vm.suggestions.count, id: \.self) { index in
                             let suggestion = vm.suggestions[index]
-                            let isSelected = vm.selectedSuggestionIndex == index
+                            let isSelected = vm.activeSuggestionIndex == index
                             
                             Button(action: {
+                                vm.selectedSuggestionIndex = index
                                 vm.activityText = suggestion
                             }) {
                                 HStack {
@@ -270,7 +278,9 @@ struct PromptView: View {
             }
         }
         .padding(20)
-        .frame(width: 360, height: 200)
+        // Grows in height when suggestions are shown (the window follows)
+        .frame(width: 360)
+        .frame(minHeight: 200)
         .onAppear {
             vm.loadPastActivities()
         }
