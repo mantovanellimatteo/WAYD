@@ -597,6 +597,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             subtitle: subtitle,
             cancelTitle: awayMinutes != nil ? "Ero in pausa" : "Annulla",
             initialText: initialText,
+            showQuickPicks: !isCorrection,
             onSave: { [weak self] text in
                 if isCorrection {
                     LogManager.shared.correctLastEntry(newActivity: text)

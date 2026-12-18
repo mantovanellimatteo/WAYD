@@ -59,6 +59,12 @@ enum Prefs {
         set { defaults.set(newValue, forKey: "workEndMinute") }
     }
 
+    // Activities pinned among the prompt's quick picks
+    static var pinnedActivities: [String] {
+        get { defaults.stringArray(forKey: "pinnedActivities") ?? [] }
+        set { defaults.set(newValue, forKey: "pinnedActivities") }
+    }
+
     static var overtimeUntil: Date? {
         get {
             let ts = defaults.double(forKey: "overtimeUntil")

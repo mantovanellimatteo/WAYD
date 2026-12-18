@@ -500,6 +500,15 @@ struct HistoryView: View {
                                     }
                                 }
                                 .padding(.vertical, 3)
+                                .contentShape(Rectangle())
+                                .contextMenu {
+                                    Button("Modifica...") {
+                                        vm.startEditing(entry: item.entry, index: item.originalIndex)
+                                    }
+                                    Button("Elimina...", role: .destructive) {
+                                        vm.deleteEntry(at: item.originalIndex)
+                                    }
+                                }
                             }
                         } header: {
                             HStack(spacing: 6) {
@@ -523,6 +532,7 @@ struct HistoryView: View {
             PromptView(
                 title: "Modifica attività",
                 initialText: vm.editingText,
+                showQuickPicks: false,
                 onSave: { newText in
                     if let index = vm.editingEntryIndex {
                         LogManager.shared.updateEntry(at: index, newActivity: newText)

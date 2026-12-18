@@ -26,6 +26,10 @@ L'applicazione salva tutto lo storico delle tue risposte in un semplice file CSV
 * **Prompt di Inserimento Nativo**: Una finestra popup SwiftUI pulita ed elegante che appare in primo piano per chiederti cosa stai facendo.
   * **Autocompletamento in linea (Type-Ahead)**: Man mano che scrivi nel campo, l'app autocompleta il testo suggerendo l'attività passata più rilevante ed evidenziando la parte completata.
   * **Navigazione da tastiera avanzata**: Bastano le prime lettere: i suggerimenti compaiono sotto il campo e con le frecce ⬆️/⬇️ scegli quello giusto (evidenziato in azzurro). Premendo `Invio`, l'app salva il suggerimento evidenziato (di default il primo).
+* **Inserimento veloce**:
+  * **"Continuo"**: se stai ancora facendo la stessa cosa, premi `Invio` a campo vuoto o `⌘↩` per registrare di nuovo l'ultima attività.
+  * **Voci rapide**: a destra del prompt trovi le voci che usi di più (frequenza e uso recente), selezionabili con un clic o con `⌘1`…`⌘6`. Con il clic destro puoi **fissare** le voci che vuoi avere sempre a portata (es. "Lettura mail", "Compilazione agenda").
+  * **Suggerimenti per cliente**: scrivendo il tag di un cliente (es. `#clienteX`) i suggerimenti diventano le attività già fatte per quel cliente, così scegli con le frecce cosa stai facendo.
 * **Rilevamento assenze**: se al momento del prompt sei lontano dal Mac (schermo bloccato, Mac in stop o nessuna attività da 10 minuti) WAYD non ti interrompe. Al rientro ti chiede una sola volta *"Cosa hai fatto mentre eri via?"*, con l'intervallo di tempo e la durata che verrà conteggiata (arrotondata alla frequenza dei prompt). Se eri in pausa basta premere **"Ero in pausa"**.
 * **Prompt allineati all'orologio**: le domande arrivano a orari regolari (es. :00 e :30 con frequenza 30 minuti), anche dopo lo stop del Mac.
 * **Tag**: scrivi `#progetto` o `#cliente` nell'attività (es. `#clienteX Riunione`) e il riepilogo giornaliero mostra anche il totale per ogni tag.
@@ -34,7 +38,7 @@ L'applicazione salva tutto lo storico delle tue risposte in un semplice file CSV
   * Visualizzazione di tutta la cronologia raggruppata per data.
   * **Ricerca libera** (filtro testuale case-insensitive).
   * **Filtro per data ad intervallo**: Possibilità di filtrare i log inserendo un range preciso di date o selezionando preset rapidi ("Questa settimana", "Questo mese", "Mese scorso").
-  * Possibilità di **modificare** o **eliminare** qualsiasi attività passata direttamente dall'interfaccia.
+  * Possibilità di **modificare** o **eliminare** qualsiasi attività passata, con le icone a destra di ogni voce o con il clic destro.
 * **Orario di Lavoro & Straordinario Serale**:
   * **Orario lavorativo personalizzabile**: Imposta l'orario di attività (es. 09:00 – 18:00, giorni feriali o tutti i giorni). Fuori orario l'app va in pausa automatica con icona luna 🌙.
   * **Modalità Straordinario (Overtime temporaneo)**: Se lavori la sera, puoi riattivare il monitoraggio per 1 ora, 2 ore o fino a mezzanotte direttamente dal menu.
