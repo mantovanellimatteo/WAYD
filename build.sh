@@ -40,6 +40,7 @@ SOURCES=(
     "Sources/main.swift"
     "Sources/AppDelegate.swift"
     "Sources/LogManager.swift"
+    "Sources/Prefs.swift"
     "Sources/Updater.swift"
     "Sources/Views/PromptView.swift"
     "Sources/Views/HistoryView.swift"

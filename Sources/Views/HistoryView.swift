@@ -27,6 +27,7 @@ struct DayGroup: Identifiable {
     let dateString: String
     let entries: [IndexedEntry]
     let summaryItems: [ActivitySummaryItem]
+    let tagItems: [ActivitySummaryItem]
     let totalDuration: TimeInterval
     let totalEntries: Int
 }
@@ -61,13 +62,16 @@ func formatDuration(seconds: TimeInterval) -> String {
 }
 
 class HistoryViewModel: ObservableObject {
-    @Published var entries: [LogEntry] = []
-    @Published var searchText: String = ""
+    // Inputs: any change recomputes dayGroups once (not on every redraw)
+    @Published var entries: [LogEntry] = [] { didSet { recompute() } }
+    @Published var searchText: String = "" { didSet { recompute() } }
     
     // Date filter states
-    @Published var useDateFilter: Bool = false
-    @Published var startDate: Date = Date()
-    @Published var endDate: Date = Date()
+    @Published var useDateFilter: Bool = false { didSet { recompute() } }
+    @Published var startDate: Date = Date() { didSet { recompute() } }
+    @Published var endDate: Date = Date() { didSet { recompute() } }
+    
+    @Published private(set) var dayGroups: [DayGroup] = []
     @Published var selectedPreset: DatePreset = .custom
     
     @Published var editingEntryIndex: Int? = nil
@@ -89,7 +93,7 @@ class HistoryViewModel: ObservableObject {
         if alert.runModal() == .alertFirstButtonReturn {
             LogManager.shared.deleteEntry(at: index)
             refreshData()
-            NotificationCenter.default.post(name: Notification.Name("LastEntryChanged"), object: nil)
+            NotificationCenter.default.post(name: .lastEntryChanged, object: nil)
         }
     }
     
@@ -164,8 +168,12 @@ class HistoryViewModel: ObservableObject {
         return result.reversed()
     }
     
+    private func recompute() {
+        dayGroups = computeDayGroups()
+    }
+    
     // Entries grouped by day with computed summary statistics
-    var dayGroups: [DayGroup] {
+    private func computeDayGroups() -> [DayGroup] {
         let items = filteredEntriesWithIndex
         guard !items.isEmpty else { return [] }
         
@@ -181,10 +189,7 @@ class HistoryViewModel: ObservableObject {
             groupedDict[day]?.append(item)
         }
         
-        let standardInterval: TimeInterval = {
-            let stored = UserDefaults.standard.double(forKey: "promptInterval")
-            return stored > 0 ? stored : 1800
-        }()
+        let standardInterval = Prefs.promptInterval
         
         var groups: [DayGroup] = []
         
@@ -194,6 +199,9 @@ class HistoryViewModel: ObservableObject {
             var activityCounts: [String: Int] = [:]
             var activityDurations: [String: TimeInterval] = [:]
             var displayNames: [String: String] = [:]
+            var tagDurations: [String: TimeInterval] = [:]
+            var tagCounts: [String: Int] = [:]
+            var tagNames: [String: String] = [:]
             
             for item in dayEntries {
                 let trimmed = item.entry.activity.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -209,7 +217,22 @@ class HistoryViewModel: ObservableObject {
                 // older entries without that info fall back to the current frequency
                 let entrySeconds = item.entry.intervalMinutes.map { TimeInterval($0 * 60) } ?? standardInterval
                 activityDurations[key, default: 0] += entrySeconds
+                
+                // Each tag of the entry gets the entry's time
+                for tag in Set(item.entry.tags.map { $0.lowercased() }) {
+                    if tagNames[tag] == nil {
+                        tagNames[tag] = item.entry.tags.first { $0.lowercased() == tag }
+                    }
+                    tagDurations[tag, default: 0] += entrySeconds
+                    tagCounts[tag, default: 0] += 1
+                }
             }
+            
+            let tagItems = tagDurations.compactMap { tag, duration -> ActivitySummaryItem? in
+                guard let name = tagNames[tag] else { return nil }
+                return ActivitySummaryItem(activity: name, duration: duration,
+                                           count: tagCounts[tag] ?? 0, color: ActivityColor.color(for: name))
+            }.sorted { $0.duration > $1.duration }
             
             var dayTotalDuration: TimeInterval = 0
             var summaryItems: [ActivitySummaryItem] = []
@@ -233,6 +256,7 @@ class HistoryViewModel: ObservableObject {
                 dateString: day,
                 entries: dayEntries,
                 summaryItems: summaryItems,
+                tagItems: tagItems,
                 totalDuration: dayTotalDuration,
                 totalEntries: dayEntries.count
             ))
@@ -316,6 +340,30 @@ struct DaySummaryCard: View {
                             .stroke(item.color.opacity(0.28), lineWidth: 1)
                     )
                 }
+            }
+            
+            // Totals per #tag (an entry with several tags counts for each)
+            if !group.tagItems.isEmpty {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 6, alignment: .leading)],
+                          alignment: .leading, spacing: 6) {
+                    ForEach(group.tagItems) { tag in
+                        HStack(spacing: 4) {
+                            Text(tag.activity)
+                                .fontWeight(.semibold)
+                                .lineLimit(1)
+                            Text(formatDuration(seconds: tag.duration))
+                                .fontWeight(.bold)
+                        }
+                        .font(.system(.caption, design: .rounded))
+                        .foregroundColor(tag.color)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(tag.color.opacity(0.15))
+                        .cornerRadius(10)
+                        .help("\(tag.count) \(tag.count == 1 ? "voce" : "voci")")
+                    }
+                }
+                .padding(.top, 2)
             }
         }
         .padding(12)
@@ -479,7 +527,7 @@ struct HistoryView: View {
                     if let index = vm.editingEntryIndex {
                         LogManager.shared.updateEntry(at: index, newActivity: newText)
                         vm.refreshData()
-                        NotificationCenter.default.post(name: Notification.Name("LastEntryChanged"), object: nil)
+                        NotificationCenter.default.post(name: .lastEntryChanged, object: nil)
                     }
                     vm.isEditing = false
                 },

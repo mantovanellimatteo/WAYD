@@ -26,6 +26,9 @@ L'applicazione salva tutto lo storico delle tue risposte in un semplice file CSV
 * **Prompt di Inserimento Nativo**: Una finestra popup SwiftUI pulita ed elegante che appare in primo piano per chiederti cosa stai facendo.
   * **Autocompletamento in linea (Type-Ahead)**: Man mano che scrivi nel campo, l'app autocompleta il testo suggerendo l'attività passata più rilevante ed evidenziando la parte completata.
   * **Navigazione da tastiera avanzata**: Bastano le prime lettere: i suggerimenti compaiono sotto il campo e con le frecce ⬆️/⬇️ scegli quello giusto (evidenziato in azzurro). Premendo `Invio`, l'app salva il suggerimento evidenziato (di default il primo).
+* **Rilevamento assenze**: se al momento del prompt sei lontano dal Mac (schermo bloccato, Mac in stop o nessuna attività da 10 minuti) WAYD non ti interrompe. Al rientro ti chiede una sola volta *"Cosa hai fatto mentre eri via?"*, con l'intervallo di tempo e la durata che verrà conteggiata (arrotondata alla frequenza dei prompt). Se eri in pausa basta premere **"Ero in pausa"**.
+* **Prompt allineati all'orologio**: le domande arrivano a orari regolari (es. :00 e :30 con frequenza 30 minuti), anche dopo lo stop del Mac.
+* **Tag**: scrivi `#progetto` o `#cliente` nell'attività (es. `#clienteX Riunione`) e il riepilogo giornaliero mostra anche il totale per ogni tag.
 * **Registro Log Completo con Riepilogo Giornaliero**:
   * **Riepilogo giornaliero a inizio giorno**: Box riassuntivo colorato con tempo totale della giornata e ripartizione per attività con badge grafici ed evidenziazione a colori.
   * Visualizzazione di tutta la cronologia raggruppata per data.
@@ -40,7 +43,9 @@ L'applicazione salva tutto lo storico delle tue risposte in un semplice file CSV
 * **Configurazione e Timer**:
   * Possibilità di attivare/disattivare il prompt in qualsiasi momento dal menu.
   * Regolazione della frequenza del prompt (15 minuti, 30 minuti, 1 ora, 2 ore).
-  * Voce **"Avvia all'avvio..."** per aprire comodamente le Impostazioni di Sistema sugli Elementi di Login di macOS.
+  * Voce **"Avvia al login"** per far partire WAYD automaticamente all'accensione del Mac.
+  * Lo stato **"Prompt attivo"** viene ricordato anche dopo il riavvio dell'app.
+  * Scorciatoie standard nelle finestre: `⌘W` chiude, `⌘Q` esce, `⌘C`/`⌘V`/`⌘A` nei campi di testo.
   * Voce **"Modifica ultima voce..."** nel menu principale per correggere l'ultimo log registrato al volo.
 
 ---
@@ -93,13 +98,3 @@ Puoi avviare l'applicazione semplicemente facendo doppio clic su `WAYD.app` nel 
 ```bash
 open WAYD.app
 ```
-
----
-
-## 📈 Autostart all'avvio del Mac (Opzionale)
-
-Se desideri che l'app si avvii automaticamente ogni volta che accendi il Mac:
-1. Apri **Impostazioni di Sistema**.
-2. Vai su **Generali > Elementi login**.
-3. Sotto la sezione **Apri al login**, clicca sul pulsante `+`.
-4. Seleziona la tua app `WAYD.app` appena generata.

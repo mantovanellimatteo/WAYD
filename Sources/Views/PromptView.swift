@@ -180,11 +180,16 @@ struct PromptView: View {
     @StateObject private var vm: PromptViewModel
     
     var title: String
+    var subtitle: String?
+    var cancelTitle: String
     var onSave: (String) -> Void
     var onCancel: () -> Void
     
-    init(title: String = "Cosa stai facendo?", initialText: String = "", onSave: @escaping (String) -> Void, onCancel: @escaping () -> Void) {
+    init(title: String = "Cosa stai facendo?", subtitle: String? = nil, cancelTitle: String = "Annulla",
+         initialText: String = "", onSave: @escaping (String) -> Void, onCancel: @escaping () -> Void) {
         self.title = title
+        self.subtitle = subtitle
+        self.cancelTitle = cancelTitle
         self._vm = StateObject(wrappedValue: PromptViewModel(initialText: initialText))
         self.onSave = onSave
         self.onCancel = onCancel
@@ -197,6 +202,14 @@ struct PromptView: View {
                 .fontWeight(.semibold)
                 .foregroundColor(.primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            
+            if let subtitle = subtitle {
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             
             VStack(alignment: .leading, spacing: 6) {
                 // Using our native AppKit text field with autocomplete
@@ -262,7 +275,7 @@ struct PromptView: View {
             Spacer(minLength: 8)
             
             HStack(spacing: 12) {
-                Button("Annulla") {
+                Button(cancelTitle) {
                     onCancel()
                 }
                 .keyboardShortcut(.cancelAction)

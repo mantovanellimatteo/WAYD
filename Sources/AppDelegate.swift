@@ -1,74 +1,24 @@
 import Cocoa
 import SwiftUI
+import ServiceManagement
 
 class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem!
     var timer: Timer?
     var minuteTimer: Timer?
     
-    // Settings state (defaults)
+    // Settings (persisted in Prefs)
     var promptInterval: TimeInterval {
-        get {
-            let stored = UserDefaults.standard.double(forKey: "promptInterval")
-            return stored > 0 ? stored : 1800
-        }
-        set {
-            UserDefaults.standard.set(newValue, forKey: "promptInterval")
-        }
+        get { Prefs.promptInterval }
+        set { Prefs.promptInterval = newValue }
     }
-    var promptEnabled: Bool = true
-    
-    var workHoursEnabled: Bool {
-        get {
-            if UserDefaults.standard.object(forKey: "workHoursEnabled") == nil { return true }
-            return UserDefaults.standard.bool(forKey: "workHoursEnabled")
-        }
-        set { UserDefaults.standard.set(newValue, forKey: "workHoursEnabled") }
+    var promptEnabled: Bool {
+        get { Prefs.promptEnabled }
+        set { Prefs.promptEnabled = newValue }
     }
-    
-    var workDaysOption: String {
-        get { UserDefaults.standard.string(forKey: "workDaysOption") ?? "weekdays" }
-        set { UserDefaults.standard.set(newValue, forKey: "workDaysOption") }
-    }
-    
-    var workStartHour: Int {
-        get {
-            if UserDefaults.standard.object(forKey: "workStartHour") == nil { return 9 }
-            return UserDefaults.standard.integer(forKey: "workStartHour")
-        }
-        set { UserDefaults.standard.set(newValue, forKey: "workStartHour") }
-    }
-    
-    var workStartMinute: Int {
-        get { UserDefaults.standard.integer(forKey: "workStartMinute") }
-        set { UserDefaults.standard.set(newValue, forKey: "workStartMinute") }
-    }
-    
-    var workEndHour: Int {
-        get {
-            if UserDefaults.standard.object(forKey: "workEndHour") == nil { return 18 }
-            return UserDefaults.standard.integer(forKey: "workEndHour")
-        }
-        set { UserDefaults.standard.set(newValue, forKey: "workEndHour") }
-    }
-    
-    var workEndMinute: Int {
-        get { UserDefaults.standard.integer(forKey: "workEndMinute") }
-        set { UserDefaults.standard.set(newValue, forKey: "workEndMinute") }
-    }
-    
     var overtimeUntil: Date? {
-        get {
-            let ts = UserDefaults.standard.double(forKey: "overtimeUntil")
-            return ts > 0 ? Date(timeIntervalSince1970: ts) : nil
-        }
-        set {
-            if let date = newValue {
-                UserDefaults.standard.set(date.timeIntervalSince1970, forKey: "overtimeUntil")
-            } else {
-                UserDefaults.standard.removeObject(forKey: "overtimeUntil")
-            }
-        }
+        get { Prefs.overtimeUntil }
+        set { Prefs.overtimeUntil = newValue }
     }
     
     var isOvertimeActive: Bool {
@@ -82,12 +32,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func isWithinWorkingHours() -> Bool {
-        guard workHoursEnabled else { return true }
+        guard Prefs.workHoursEnabled else { return true }
         
         let now = Date()
         let calendar = Calendar.current
         
-        if workDaysOption == "weekdays" {
+        if Prefs.workDaysOption == "weekdays" {
             let weekday = calendar.component(.weekday, from: now)
             // 1 = Sunday, 7 = Saturday
             if weekday == 1 || weekday == 7 {
@@ -96,8 +46,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         
         let currentMinutes = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
-        let startMinutes = workStartHour * 60 + workStartMinute
-        let endMinutes = workEndHour * 60 + workEndMinute
+        let startMinutes = Prefs.workStartHour * 60 + Prefs.workStartMinute
+        let endMinutes = Prefs.workEndHour * 60 + Prefs.workEndMinute
         
         if startMinutes <= endMinutes {
             return currentMinutes >= startMinutes && currentMinutes < endMinutes
@@ -130,6 +80,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         // Build Menu
         buildMenu()
+        buildMainMenu()
         
         // Start Timer
         startTimer()
@@ -137,8 +88,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         Updater.shared.startAutomaticChecks()
         
         // Listen for changes
-        NotificationCenter.default.addObserver(self, selector: #selector(lastEntryChanged), name: Notification.Name("LastEntryChanged"), object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(settingsChanged), name: Notification.Name("SettingsChanged"), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(lastEntryChanged), name: .lastEntryChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(settingsChanged), name: .settingsChanged, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(systemWillSleep), name: NSWorkspace.willSleepNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(systemDidWake), name: NSWorkspace.didWakeNotification, object: nil)
         
         // Prompt immediately on launch after a small delay only if in activity time
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
@@ -209,6 +162,53 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
             button.alphaValue = 1.0
         }
+    }
+    
+    // Application menu: shown in the menu bar only while WAYD is in the Dock,
+    // but its shortcuts (⌘W, ⌘Q, ⌘C/⌘V/⌘A...) work in every WAYD window
+    func buildMainMenu() {
+        let mainMenu = NSMenu()
+        
+        func addSubmenu(_ title: String, _ items: [NSMenuItem]) {
+            let menu = NSMenu(title: title)
+            items.forEach { menu.addItem($0) }
+            let holder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            holder.submenu = menu
+            mainMenu.addItem(holder)
+        }
+        
+        func item(_ title: String, _ action: Selector, _ key: String, target: AnyObject? = nil,
+                  modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+            let menuItem = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            menuItem.keyEquivalentModifierMask = modifiers
+            menuItem.target = target
+            return menuItem
+        }
+        
+        addSubmenu("WAYD", [
+            item("Info su WAYD", #selector(aboutClicked), "", target: self),
+            item("Controlla aggiornamenti...", #selector(checkUpdatesClicked), "", target: self),
+            .separator(),
+            item("Impostazioni...", #selector(settingsClicked), ",", target: self),
+            .separator(),
+            item("Esci da WAYD", #selector(quitClicked), "q", target: self),
+        ])
+        // nil target: sent to the focused text field / window
+        addSubmenu("Modifica", [
+            item("Annulla", Selector(("undo:")), "z"),
+            item("Ripristina", Selector(("redo:")), "z", modifiers: [.command, .shift]),
+            .separator(),
+            item("Taglia", #selector(NSText.cut(_:)), "x"),
+            item("Copia", #selector(NSText.copy(_:)), "c"),
+            item("Incolla", #selector(NSText.paste(_:)), "v"),
+            item("Seleziona tutto", #selector(NSText.selectAll(_:)), "a"),
+        ])
+        addSubmenu("Finestra", [
+            item("Riduci", #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item("Chiudi", #selector(NSWindow.performClose(_:)), "w"),
+        ])
+        
+        NSApp.mainMenu = mainMenu
     }
     
     func buildMenu() {
@@ -313,8 +313,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         settingsItem.target = self
         menu.addItem(settingsItem)
         
-        let startupItem = NSMenuItem(title: "Avvia all'avvio...", action: #selector(launchAtStartupClicked), keyEquivalent: "")
+        let startupItem = NSMenuItem(title: "Avvia al login", action: #selector(launchAtLoginClicked), keyEquivalent: "")
         startupItem.target = self
+        switch SMAppService.mainApp.status {
+        case .enabled: startupItem.state = .on
+        case .requiresApproval: startupItem.state = .mixed // waiting for approval in System Settings
+        default: startupItem.state = .off
+        }
         menu.addItem(startupItem)
         
         menu.addItem(NSMenuItem.separator())
@@ -342,10 +347,27 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         showPromptWindow(isCorrection: true)
     }
     
-    @objc func launchAtStartupClicked() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension") {
-            NSWorkspace.shared.open(url)
+    // Real login item toggle (SMAppService, macOS 13+)
+    @objc func launchAtLoginClicked() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled || service.status == .requiresApproval {
+                try service.unregister()
+            } else {
+                try service.register()
+            }
+        } catch {
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = "Impossibile modificare l'avvio al login"
+            alert.informativeText = error.localizedDescription
+            alert.runModal()
         }
+        if service.status == .requiresApproval {
+            // macOS wants the user to allow it in System Settings > Login Items
+            SMAppService.openSystemSettingsLoginItems()
+        }
+        buildMenu()
     }
     
     @objc func viewLogClicked() {
@@ -434,24 +456,52 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApplication.shared.terminate(self)
     }
     
-    // Timer Control
+    // MARK: - Prompt timer (aligned to the clock: :00, :15, :30, :45...)
+    
     func startTimer() {
         stopTimer()
-        timer = Timer.scheduledTimer(withTimeInterval: promptInterval, repeats: true) { [weak self] _ in
-            guard let self = self else { return }
-            _ = self.isOvertimeActive
-            self.updateStatusBarImage()
-            self.buildMenu()
-            
-            if self.promptEnabled && self.isActivityAllowed() {
-                self.showPromptWindow(isCorrection: false)
-            }
+        guard promptEnabled else { return }
+        let fireDate = nextPromptDate(after: Date())
+        let newTimer = Timer(fire: fireDate, interval: 0, repeats: false) { [weak self] _ in
+            self?.promptTimerFired()
         }
+        newTimer.tolerance = 2
+        RunLoop.main.add(newTimer, forMode: .common)
+        timer = newTimer
     }
     
     func stopTimer() {
         timer?.invalidate()
         timer = nil
+    }
+    
+    // Next multiple of the prompt interval counted from midnight
+    // (the intervals all divide a day evenly)
+    func nextPromptDate(after now: Date) -> Date {
+        let startOfDay = Calendar.current.startOfDay(for: now)
+        let elapsed = now.timeIntervalSince(startOfDay) + 1 // +1 s: never the slot we are in
+        let slots = (elapsed / promptInterval).rounded(.up)
+        return startOfDay.addingTimeInterval(slots * promptInterval)
+    }
+    
+    func promptTimerFired() {
+        startTimer() // schedule the next slot first
+        _ = isOvertimeActive
+        updateStatusBarImage()
+        buildMenu()
+        
+        guard promptEnabled && isActivityAllowed() else { return }
+        
+        if isUserAway() {
+            // Don't ask now: ask once when the user is back, for the whole absence
+            if awaySince == nil {
+                awaySince = Date().addingTimeInterval(-min(idleSeconds(), promptInterval * 8))
+            }
+            // An unanswered prompt from before leaving would be stale
+            promptWindow?.close()
+            return
+        }
+        showPromptWindow(isCorrection: false)
     }
     
     func startMinuteCheck() {
@@ -461,11 +511,69 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             _ = self.isOvertimeActive
             self.updateStatusBarImage()
             self.buildMenu()
+            self.checkUserReturned()
         }
     }
     
-    // Windows Management
-    func showPromptWindow(isCorrection: Bool = false) {
+    // MARK: - Absence detection
+    
+    // Start of the current absence, if a prompt was skipped because the user was away
+    var awaySince: Date?
+    let awayIdleThreshold: TimeInterval = 10 * 60
+    
+    func idleSeconds() -> TimeInterval {
+        // Seconds since the last keyboard/mouse/trackpad event in this session
+        let anyInput = CGEventType(rawValue: ~0)!
+        return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+    }
+    
+    func isScreenLocked() -> Bool {
+        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
+        return (session["CGSSessionScreenIsLocked"] as? Bool) == true
+    }
+    
+    func isUserAway() -> Bool {
+        return isScreenLocked() || idleSeconds() >= awayIdleThreshold
+    }
+    
+    func checkUserReturned() {
+        guard let since = awaySince else { return }
+        // Back = unlocked and used the Mac in the last minute
+        guard !isScreenLocked() && idleSeconds() < 60 else { return }
+        awaySince = nil
+        
+        let now = Date()
+        guard promptEnabled && isActivityAllowed(),
+              Calendar.current.isDate(since, inSameDayAs: now),
+              now.timeIntervalSince(since) >= awayIdleThreshold else { return }
+        showAwayPrompt(since: since)
+    }
+    
+    @objc func systemWillSleep() {
+        if awaySince == nil && promptEnabled && isActivityAllowed() {
+            awaySince = Date()
+        }
+    }
+    
+    @objc func systemDidWake() {
+        startTimer() // re-align to the clock after sleep
+    }
+    
+    func showAwayPrompt(since: Date) {
+        promptWindow?.close()
+        let minutesAway = Date().timeIntervalSince(since) / 60
+        // Rounded to the prompt frequency, at least one slot ("spannometrico")
+        let slot = Double(Prefs.promptIntervalMinutes)
+        let accounted = Int(max(1, (minutesAway / slot).rounded()) * slot)
+        let df = DateFormatter()
+        df.dateFormat = "HH:mm"
+        let subtitle = "Dalle \(df.string(from: since)) alle \(df.string(from: Date())): conteggiato come \(formatDuration(seconds: TimeInterval(accounted * 60)))"
+        showPromptWindow(isCorrection: false, awayMinutes: accounted, subtitle: subtitle)
+    }
+    
+    // MARK: - Windows Management
+    
+    func showPromptWindow(isCorrection: Bool = false, awayMinutes: Int? = nil, subtitle: String? = nil) {
         // Force the app to take focus, bringing the popup to the front
         NSApp.activate(ignoringOtherApps: true)
         
@@ -474,39 +582,36 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         
-        let title = isCorrection ? "Modifica ultima attività:" : "Cosa stai facendo?"
+        let title: String
+        if isCorrection {
+            title = "Modifica ultima attività:"
+        } else if awayMinutes != nil {
+            title = "Cosa hai fatto mentre eri via?"
+        } else {
+            title = "Cosa stai facendo?"
+        }
         let initialText = isCorrection ? LogManager.shared.getLastEntry() : ""
         
         let contentView = PromptView(
             title: title,
+            subtitle: subtitle,
+            cancelTitle: awayMinutes != nil ? "Ero in pausa" : "Annulla",
             initialText: initialText,
             onSave: { [weak self] text in
-                print("[WAYD DEBUG] onSave closure triggered. Logging/Correcting activity...")
                 if isCorrection {
                     LogManager.shared.correctLastEntry(newActivity: text)
                 } else {
-                    LogManager.shared.logActivity(text, intervalMinutes: Int(self?.promptInterval ?? 1800) / 60)
+                    LogManager.shared.logActivity(text, intervalMinutes: awayMinutes ?? Prefs.promptIntervalMinutes)
                 }
-                print("[WAYD DEBUG] Activity logged. Scheduling window close on main queue...")
                 DispatchQueue.main.async {
-                    print("[WAYD DEBUG] Async close block started.")
-                    guard let self = self else {
-                        print("[WAYD DEBUG] Self is nil in async block!")
-                        return
-                    }
-                    print("[WAYD DEBUG] Closing prompt window...")
+                    guard let self = self else { return }
                     self.promptWindow?.close()
-                    print("[WAYD DEBUG] Setting prompt window reference to nil...")
                     self.promptWindow = nil
-                    print("[WAYD DEBUG] Updating status bar title...")
                     self.updateStatusBarTitle()
-                    print("[WAYD DEBUG] Rebuilding menu...")
                     self.buildMenu()
-                    print("[WAYD DEBUG] Rebuilt menu complete.")
                 }
             },
             onCancel: { [weak self] in
-                print("[WAYD DEBUG] onCancel closure triggered. Scheduling window close...")
                 DispatchQueue.main.async {
                     guard let self = self else { return }
                     self.promptWindow?.close()

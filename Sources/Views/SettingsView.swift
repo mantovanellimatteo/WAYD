@@ -3,14 +3,14 @@ import SwiftUI
 class SettingsViewModel: ObservableObject {
     @Published var workHoursEnabled: Bool {
         didSet {
-            UserDefaults.standard.set(workHoursEnabled, forKey: "workHoursEnabled")
+            Prefs.workHoursEnabled = workHoursEnabled
             notifyChange()
         }
     }
     
     @Published var workDaysOption: String {
         didSet {
-            UserDefaults.standard.set(workDaysOption, forKey: "workDaysOption")
+            Prefs.workDaysOption = workDaysOption
             notifyChange()
         }
     }
@@ -19,8 +19,8 @@ class SettingsViewModel: ObservableObject {
         didSet {
             let hour = Calendar.current.component(.hour, from: startDate)
             let minute = Calendar.current.component(.minute, from: startDate)
-            UserDefaults.standard.set(hour, forKey: "workStartHour")
-            UserDefaults.standard.set(minute, forKey: "workStartMinute")
+            Prefs.workStartHour = hour
+            Prefs.workStartMinute = minute
             notifyChange()
         }
     }
@@ -29,35 +29,25 @@ class SettingsViewModel: ObservableObject {
         didSet {
             let hour = Calendar.current.component(.hour, from: endDate)
             let minute = Calendar.current.component(.minute, from: endDate)
-            UserDefaults.standard.set(hour, forKey: "workEndHour")
-            UserDefaults.standard.set(minute, forKey: "workEndMinute")
+            Prefs.workEndHour = hour
+            Prefs.workEndMinute = minute
             notifyChange()
         }
     }
     
     @Published var promptInterval: TimeInterval {
         didSet {
-            UserDefaults.standard.set(promptInterval, forKey: "promptInterval")
+            Prefs.promptInterval = promptInterval
             notifyChange()
         }
     }
     
     init() {
-        let storedEnabled = UserDefaults.standard.object(forKey: "workHoursEnabled") == nil ? true : UserDefaults.standard.bool(forKey: "workHoursEnabled")
-        self.workHoursEnabled = storedEnabled
-        
-        self.workDaysOption = UserDefaults.standard.string(forKey: "workDaysOption") ?? "weekdays"
-        
-        let startH = UserDefaults.standard.object(forKey: "workStartHour") == nil ? 9 : UserDefaults.standard.integer(forKey: "workStartHour")
-        let startM = UserDefaults.standard.integer(forKey: "workStartMinute")
-        self.startDate = SettingsViewModel.dateWith(hour: startH, minute: startM)
-        
-        let endH = UserDefaults.standard.object(forKey: "workEndHour") == nil ? 18 : UserDefaults.standard.integer(forKey: "workEndHour")
-        let endM = UserDefaults.standard.integer(forKey: "workEndMinute")
-        self.endDate = SettingsViewModel.dateWith(hour: endH, minute: endM)
-        
-        let interval = UserDefaults.standard.double(forKey: "promptInterval")
-        self.promptInterval = interval > 0 ? interval : 1800
+        self.workHoursEnabled = Prefs.workHoursEnabled
+        self.workDaysOption = Prefs.workDaysOption
+        self.startDate = SettingsViewModel.dateWith(hour: Prefs.workStartHour, minute: Prefs.workStartMinute)
+        self.endDate = SettingsViewModel.dateWith(hour: Prefs.workEndHour, minute: Prefs.workEndMinute)
+        self.promptInterval = Prefs.promptInterval
     }
     
     private static func dateWith(hour: Int, minute: Int) -> Date {
@@ -69,7 +59,7 @@ class SettingsViewModel: ObservableObject {
     }
     
     private func notifyChange() {
-        NotificationCenter.default.post(name: Notification.Name("SettingsChanged"), object: nil)
+        NotificationCenter.default.post(name: .settingsChanged, object: nil)
     }
 }
 

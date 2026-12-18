@@ -23,13 +23,28 @@ struct LogEntry: Identifiable, Hashable, Codable {
         return "\(date),\(time),\"\(escapedActivity)\"\(minutesField)\n"
     }
     
-    var parsedDate: Date? {
+    // Created once: building a DateFormatter per entry made the log window slow
+    private static let parseFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "it_IT")
         formatter.dateFormat = "EEEE d MMMM yyyy HH:mm:ss"
+        return formatter
+    }()
+    
+    var parsedDate: Date? {
         // Lowercase to ensure compatibility across locales and manual scripts
         let dateString = "\(date) \(time)".lowercased()
-        return formatter.date(from: dateString)
+        return LogEntry.parseFormatter.date(from: dateString)
+    }
+    
+    private static let tagRegex = try! NSRegularExpression(pattern: "#[\\p{L}\\p{N}_-]+")
+    
+    // Tags written in the activity, e.g. "#clienteX Riunione" -> ["#clienteX"]
+    var tags: [String] {
+        let range = NSRange(activity.startIndex..., in: activity)
+        return LogEntry.tagRegex.matches(in: activity, range: range).compactMap {
+            Range($0.range, in: activity).map { String(activity[$0]) }
+        }
     }
 }
 
@@ -177,8 +192,7 @@ class LogManager {
         let count = loadEntries().count
         guard count > 0 else {
             // If empty, just log as new
-            let stored = UserDefaults.standard.double(forKey: "promptInterval")
-            logActivity(trimmed, intervalMinutes: Int((stored > 0 ? stored : 1800) / 60))
+            logActivity(trimmed, intervalMinutes: Prefs.promptIntervalMinutes)
             return
         }
         updateEntry(at: count - 1, newActivity: trimmed)
